@@ -1,5 +1,5 @@
 const desktopUnavailable = window.matchMedia('(max-width: 1023px), (hover: none) and (pointer: coarse)');
-let openLinkedSession = new URLSearchParams(location.search).get('demo') === 'cowriting';
+let sessionRequested = new URLSearchParams(location.search).get('demo') === 'cowriting';
 
 async function updateWorkspace() {
   if (desktopUnavailable.matches) {
@@ -8,11 +8,17 @@ async function updateWorkspace() {
   }
 
   const { startCoWriting } = await import('./main.js');
-  if (openLinkedSession && !desktopUnavailable.matches) {
-    openLinkedSession = false;
+  if (sessionRequested && !desktopUnavailable.matches) {
+    sessionRequested = false;
     startCoWriting();
   }
 }
 
+const shortcut = document.getElementById('cowrite');
+shortcut.addEventListener('click', () => {
+  sessionRequested = true;
+  updateWorkspace();
+});
+shortcut.disabled = false;
 desktopUnavailable.addEventListener('change', updateWorkspace);
 updateWorkspace();

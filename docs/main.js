@@ -355,7 +355,6 @@ export function startCoWriting() {
   }
   openCard(film, { tab: 'Writing', autoplay: true });
 }
-$('cowrite').addEventListener('click', startCoWriting);
 $('search').addEventListener('input', render);
 $('mine').addEventListener('click', () => { assignedOnly = !assignedOnly; render(); });
 $('profile').addEventListener('change', event => { state.editor = event.target.value; save(); render(); });
