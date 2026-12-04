@@ -3,7 +3,7 @@
 A desktop festival programming board for testing the editorial workflow with fictional films and people.
 Use a browser window at least 1024 CSS pixels wide.
 Narrow and touch-only screens show a desktop availability notice.
-Open **Try co-writing** for a simulated editing session on *What Water Keeps*.
+Open **simulate co-writting** for a simulated editing session on *What Water Keeps*.
 Remy refines the Dutch synopsis while Lena translates the full description into English.
 Focus either field to take over.
 The [co-writing demo link](https://woshibide.github.io/leff-suite/?demo=cowriting) opens the session directly.
