@@ -1,4 +1,4 @@
-import { createState, EDITORS, newFilm, STAGES, transitionIssues } from './data.js';
+import { createState, EDITORS, filmCover, newFilm, STAGES, transitionIssues, upgradeDemoState } from './data.js';
 import { openExports } from './exports.js';
 import { openFilm } from './panel.js';
 
@@ -22,6 +22,10 @@ let dragging = '';
 let ignoreClickUntil = 0;
 let noticeTimeout;
 let storageWarning = false;
+
+const loadedRevision = state.demoRevision;
+upgradeDemoState(state);
+if (state.demoRevision !== loadedRevision) save();
 
 function announce(message, duration = 5200) {
   const region = $('notice');
@@ -67,9 +71,9 @@ function stageClass(stage) {
   return 'stage-' + stage.toLowerCase().replaceAll(' ', '-');
 }
 
-function picture(film, className) {
+function picture(cover, className) {
   const image = element('img', className);
-  image.src = new URL('./assets/still-' + (Number(film.cover) || 0) + '.webp', import.meta.url).href;
+  image.src = new URL('./assets/still-' + cover + '.webp', import.meta.url).href;
   image.alt = '';
   image.draggable = false;
   image.decoding = 'async';
@@ -113,17 +117,24 @@ function card(film) {
   node.setAttribute('aria-label', 'Open ' + film.title);
   node.dataset.filmId = film.id;
   node.draggable = true;
+  const suggestion = film.stage === 'Suggested';
+  const showDetails = !suggestion && state.boardDensity !== 'compact';
+  node.classList.toggle('is-suggestion', suggestion);
   const content = element('span', 'card-content');
-  const country = element('span', 'card-country', [film.year, film.country].filter(Boolean).join(' · '));
-  if (country.textContent) content.append(country);
+  if (showDetails) {
+    const cover = filmCover(film);
+    if (cover !== null) node.append(picture(cover, 'card-image'));
+    const metadata = [film.year, film.country].filter(Boolean).join(' · ');
+    if (metadata) content.append(element('span', 'card-country', metadata));
+  }
   content.append(element('span', 'card-title', film.title || 'Untitled film'));
   if (film.director) content.append(element('span', 'card-director', film.director));
   if (film.stage === 'Written') content.append(element('span', 'card-language', 'Translate to ' + (film.source === 'nl' ? 'English' : 'Dutch')));
   const bottom = element('span', 'card-bottom');
-  const runtime = element('span', 'card-runtime', film.duration ? film.duration + ' min' : 'Runtime pending');
-  bottom.append(runtime, avatar(film));
+  if (showDetails && film.duration) bottom.append(element('span', 'card-runtime', film.duration + ' min'));
+  bottom.append(avatar(film));
   content.append(bottom);
-  node.append(picture(film, 'card-image'), content);
+  node.append(content);
   node.addEventListener('dragstart', event => {
     dragging = film.id;
     node.classList.add('is-dragging');
@@ -146,10 +157,13 @@ function column(stage, films) {
   const dot = element('span', 'stage-dot ' + stageClass(stage));
   dot.setAttribute('aria-hidden', 'true');
   const name = element('h2', 'column-name', stage);
-  const add = button('+', 'column-add', () => createFilmDialog(stage));
-  add.setAttribute('aria-label', 'Add film to ' + stage);
-  add.title = 'Add film to ' + stage;
-  head.append(dot, name, element('span', 'column-count', films.length), add);
+  head.append(dot, name, element('span', 'column-count', films.length));
+  if (stage === 'Suggested') {
+    const add = button('+', 'column-add', createFilmDialog);
+    add.setAttribute('aria-label', 'Add film to Suggested');
+    add.title = 'Suggest a film';
+    head.append(add);
+  }
   const cards = element('div', 'column-cards');
   for (const film of films) cards.append(card(film));
   if (!films.length) cards.append(element('p', 'column-empty', 'No films'));
@@ -204,13 +218,15 @@ function listView(films) {
     open.setAttribute('aria-label', 'Open ' + film.title);
     const info = element('span');
     info.append(element('strong', '', film.title), element('small', '', film.director));
-    open.append(picture(film, 'table-still'), info);
+    const cover = filmCover(film);
+    if (cover !== null && film.stage !== 'Suggested') open.append(picture(cover, 'table-still'));
+    open.append(info);
     titleCell.append(open);
     const stage = element('td');
     const label = element('span', 'table-stage');
     label.append(element('span', 'stage-dot ' + stageClass(film.stage)), document.createTextNode(film.stage));
     stage.append(label);
-    row.append(titleCell, stage, element('td', '', currentOwner(film).name), element('td', '', film.duration ? film.duration + ' min' : 'Pending'));
+    row.append(titleCell, stage, element('td', '', currentOwner(film).name), element('td', '', film.duration ? film.duration + ' min' : ''));
     body.append(row);
   }
   table.append(thead, body);
@@ -261,6 +277,10 @@ function render() {
   }
   toggle($('board-view'), mode === 'board');
   toggle($('list-view'), mode === 'list');
+  const compact = state.boardDensity === 'compact';
+  toggle($('compact-board'), compact);
+  $('compact-board').hidden = mode !== 'board';
+  board.classList.toggle('is-compact', compact);
   board.hidden = mode !== 'board';
   table.hidden = mode !== 'list';
   if (mode === 'board') {
@@ -280,43 +300,54 @@ function localDialog(title) {
   return dialog;
 }
 
-function createFilmDialog(stage = 'Suggested') {
+function createFilmDialog() {
   const dialog = localDialog('New film');
   const form = element('form');
-  const label = element('label', 'local-dialog-field', 'Working title');
-  const input = element('input');
-  input.type = 'text';
-  input.maxLength = 180;
-  input.required = true;
-  input.autocomplete = 'off';
-  label.append(input);
+  function intakeField(name) {
+    const label = element('label', 'local-dialog-field', name);
+    const input = element('input');
+    input.type = 'text';
+    input.maxLength = 180;
+    input.required = true;
+    input.autocomplete = 'off';
+    input.addEventListener('input', () => input.setCustomValidity(''));
+    label.append(input);
+    form.append(label);
+    return input;
+  }
+  const title = intakeField('Working title');
+  const director = intakeField('Director');
+  const directory = element('datalist');
+  directory.id = 'known-directors';
+  for (const person of state.filmmakers || []) directory.append(option(person.name, person.name));
+  director.setAttribute('list', directory.id);
+  form.append(directory);
   const actions = element('div', 'local-dialog-actions');
   const submit = element('button', 'primary-action', 'Create film');
   submit.type = 'submit';
   actions.append(button('Cancel', '', () => dialog.close()), submit);
-  form.append(label, actions);
+  form.append(actions);
   form.addEventListener('submit', event => {
     event.preventDefault();
-    if (!input.value.trim()) {
-      input.setCustomValidity('Enter a working title.');
-      input.reportValidity();
-      return;
+    for (const field of [title, director]) {
+      if (!field.value.trim()) {
+        field.setCustomValidity(field === title ? 'Enter a working title.' : 'Enter a director.');
+        field.reportValidity();
+        return;
+      }
     }
-    const film = newFilm(input.value, state.editor, state.edition);
-    const missing = transitionIssues(film, stage, state);
-    if (!missing.length) film.stage = stage;
+    const film = newFilm(title.value.trim(), state.editor, state.edition, director.value.trim(), state);
     state.films.push(film);
     save();
     dialog.close();
     $('search').value = '';
     render();
-    if (missing.length) announce('Created in Suggested. Complete the required fields to move it to ' + stage + '.');
+    $('board').scrollLeft = 0;
     openCard(film);
   });
-  input.addEventListener('input', () => input.setCustomValidity(''));
   dialog.append(form);
   dialog.showModal();
-  input.focus();
+  title.focus();
 }
 
 function resetDialog() {
@@ -325,7 +356,9 @@ function resetDialog() {
   const actions = element('div', 'local-dialog-actions');
   const cancel = button('Cancel', '', () => dialog.close());
   actions.append(cancel, button('Reset demo', 'primary-action', () => {
+    const density = state.boardDensity;
     state = createState();
+    state.boardDensity = density;
     mode = 'board';
     assignedOnly = false;
     $('search').value = '';
@@ -367,6 +400,11 @@ $('edition').addEventListener('change', event => {
 });
 $('board-view').addEventListener('click', () => { mode = 'board'; render(); });
 $('list-view').addEventListener('click', () => { mode = 'list'; render(); });
+$('compact-board').addEventListener('click', () => {
+  state.boardDensity = state.boardDensity === 'compact' ? 'comfortable' : 'compact';
+  save();
+  render();
+});
 $('board').addEventListener('scroll', scrollControls, { passive: true });
 for (const [id, sign] of [['previous-columns', -1], ['next-columns', 1]]) {
   $(id)?.addEventListener('click', () => {

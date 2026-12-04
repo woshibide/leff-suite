@@ -23,7 +23,9 @@ GitHub Pages serves the static files from the `docs` directory on `main`.
 
 ## Editor walkthrough
 
-1. Add a film, assign an editor, and record a review.
+1. Suggest a film with its working title and director, choose an assigned editor, and send it for review.
+   Add a screener and a rating when they become available.
+   Switch on **Compact** in the board toolbar to fit more cards and columns on screen.
 2. Open a Written film and compare its Dutch and English copy.
 3. Check which materials are still needed for Prepared.
 4. Preview a selected-contacts export and try another edition.

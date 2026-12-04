@@ -52,6 +52,10 @@
 .fp-stage { width: auto; max-width: 145px; min-height: 28px; background: #eff0b6; border-color: #c9ca9d; margin-bottom: 6px; padding: 3px 6px; font-size: 12px !important; }
 .fp-body { overflow: auto; overscroll-behavior: contain; min-height: 0; flex: 1; }
 .fp-section { padding-block: 24px; border-bottom: 1px solid var(--fp-rule); }
+.fp-fold { padding-block: 0; }
+.fp-fold > summary { padding-block: 15px; cursor: pointer; font-size: 14px; font-weight: 550; }
+.fp-fold[open] { padding-bottom: 20px; }
+.fp-handoff { align-self: end; justify-self: start; }
 .fp-section-heading { display: flex; align-items: center; gap: 12px; justify-content: space-between; margin-bottom: 15px; }
 .fp-section-heading h3 { margin: 0; font-size: 20px; line-height: 1.18; letter-spacing: -.045em; font-weight: 570; }
 .fp-field-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 13px 19px; }

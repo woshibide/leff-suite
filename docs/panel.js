@@ -1,4 +1,4 @@
-import { EDITORS, STAGES, filmmakerBio, newEditionFilm, transitionIssues } from './data.js';
+import { EDITORS, STAGES, filmCover, filmmakerBio, newEditionFilm, transitionIssues } from './data.js';
 import { mountWriting } from './writing.js';
 
 const stylesheet = document.createElement('link');
@@ -20,7 +20,13 @@ function action(text, handler, className = 'fp-button') {
   return button;
 }
 
-function section(title, toolbar) {
+function section(title, toolbar, collapsed = false) {
+  if (collapsed) {
+    const fold = el('details', 'fp-section fp-fold');
+    fold.append(el('summary', '', title));
+    if (toolbar) fold.append(toolbar);
+    return fold;
+  }
   const block = el('section', 'fp-section');
   const header = el('div', 'fp-section-heading');
   header.append(el('h3', '', title));
@@ -196,8 +202,9 @@ function directorEditor(ctx, onChange) {
 
 function overview(ctx) {
   const { film, state, persist } = ctx;
+  const suggested = film.stage === 'Suggested';
   const layout = el('div', 'fp-overview');
-  const details = section('Film details');
+  const details = section(suggested ? 'Suggestion' : 'Film details');
   const grid = el('div', 'fp-field-grid');
   const title = control(film.title, value => {
     const previous = film.title;
@@ -206,18 +213,27 @@ function overview(ctx) {
     persist();
   }, { required: true });
   const editCredits = action(film.director || 'Add director credits', () => {
+    if (more instanceof HTMLDetailsElement) more.open = true;
     directors.open = true;
     directors.scrollIntoView({block:'nearest'});
     directors.querySelector('summary').focus();
   }, 'fp-input fp-credit-link');
   const directors = directorEditor(ctx, () => { editCredits.textContent = film.director || 'Add director credits'; });
+  const more = suggested ? section('Film details and screener', null, true) : details;
   grid.append(
     field('Working title', title),
     field('Director credits', editCredits),
     field('Assigned editor', select(film.owner, EDITORS.map(editor => [editor.id, editor.name]), value => {
       film.owner = value;
       persist();
-    })),
+    }))
+  );
+  if (suggested) {
+    const handoff = action('Send for review', () => ctx.moveToStage('In review'), 'fp-button fp-button-ink fp-handoff');
+    grid.append(handoff);
+  }
+  const sourceFields = suggested ? el('div', 'fp-field-grid') : grid;
+  sourceFields.append(
     field('Source language', select(film.source, [['en', 'English'], ['nl', 'Dutch']], value => {
       film.source = value;
       persist();
@@ -230,7 +246,8 @@ function overview(ctx) {
   );
   details.append(grid);
 
-  details.append(directors);
+  if (suggested) more.append(sourceFields);
+  more.append(directors);
   const local = el('details', 'fp-disclosure');
   local.append(el('summary', '', 'Localised credits and countries'));
   const localGrid = el('div', 'fp-field-grid');
@@ -243,9 +260,16 @@ function overview(ctx) {
     );
   }
   local.append(localGrid);
-  details.append(local);
+  more.append(local);
 
-  layout.append(details, reviewSection(ctx), contactsSection(ctx));
+  const reviews = reviewSection(ctx, suggested);
+  if (film.stage === 'In review') layout.append(reviews, details);
+  else {
+    layout.append(details);
+    if (suggested) layout.append(more);
+    layout.append(reviews);
+  }
+  layout.append(contactsSection(ctx, suggested));
   const newest = Math.max(...state.films.map(record => Number(record.edition)), Number(state.edition));
   if (Number(film.edition) < newest) {
     const reuse = section('Returning film');
@@ -264,10 +288,10 @@ function overview(ctx) {
   return layout;
 }
 
-function reviewSection(ctx) {
+function reviewSection(ctx, collapsed) {
   const { film, state, persist } = ctx;
   film.reviews ??= {};
-  const block = section('Selection reviews');
+  const block = section('Selection reviews', null, collapsed);
   const box = el('div');
   function render() {
     box.replaceChildren();
@@ -308,12 +332,12 @@ function reviewSection(ctx) {
   return block;
 }
 
-function contactsSection(ctx) {
+function contactsSection(ctx, collapsed) {
   const { film, persist } = ctx;
   film.contacts ??= [];
   const body = el('div', 'fp-contact-list');
   const add = action('+ Add contact', () => edit(-1));
-  const block = section('Film contacts', add);
+  const block = section('Film contacts', add, collapsed);
   function edit(index) {
     body.querySelector('form')?.remove();
     const previous = film.contacts[index] ?? {};
@@ -569,8 +593,8 @@ export function openFilm({ film, state, save, onClose, tab = 'Overview', autopla
   const leading = el('div', 'fp-heading-copy');
   const heading = el('h2', '', film.title || 'Untitled film');
   const metadata = el('p', 'fp-metadata');
-  const cover = image(film.cover);
-  cover.classList.add('fp-cover');
+  const cover = el('img', 'fp-still-image fp-cover');
+  cover.alt = '';
   leading.append(heading, metadata);
   masthead.append(leading, cover);
   const menu = el('div', 'fp-menu');
@@ -591,11 +615,19 @@ export function openFilm({ film, state, save, onClose, tab = 'Overview', autopla
   let requestedStage = '';
   let lastWarning = '';
 
-  function persist() {
+  function updateMasthead() {
     heading.textContent = film.title || 'Untitled film';
     metadata.textContent = [film.director || 'Director pending', film.year, film.country].filter(Boolean).join(' · ');
-    const nextCover = new URL('./assets/still-' + (Number(film.cover) || 0) + '.webp', import.meta.url).href;
-    if (cover.src !== nextCover) cover.src = nextCover;
+    const still = filmCover(film);
+    cover.hidden = still === null;
+    if (still === null) cover.removeAttribute('src');
+    else {
+      const nextCover = new URL('./assets/still-' + still + '.webp', import.meta.url).href;
+      if (cover.src !== nextCover) cover.src = nextCover;
+    }
+  }
+  function persist() {
+    updateMasthead();
     status.value = film.stage;
     if (requestedStage) renderGateNotice();
     save();
@@ -627,8 +659,15 @@ export function openFilm({ film, state, save, onClose, tab = 'Overview', autopla
       return;
     }
     clearGateNotice();
+    const previous = film.stage;
     film.stage = value;
     persist();
+    if (previous !== value && currentTab === 'Overview') {
+      render();
+      if (previous === 'Suggested' && value === 'In review') {
+        content.querySelector('.fp-review-form input')?.focus({preventScroll: true});
+      }
+    }
   }
   const buttons = new Map();
   function render() {
@@ -642,7 +681,7 @@ export function openFilm({ film, state, save, onClose, tab = 'Overview', autopla
       button.classList.toggle('is-active', active);
       button.setAttribute('aria-pressed', String(active));
     }
-    const ctx = { film, state, persist };
+    const ctx = { film, state, persist, moveToStage: attemptStage };
     if (currentTab === 'Writing') {
       const mount = el('div', 'fp-writing');
       mount.dataset.autoplay = String(autoplay);
@@ -678,7 +717,7 @@ export function openFilm({ film, state, save, onClose, tab = 'Overview', autopla
     const box = dialog.getBoundingClientRect();
     if (event.clientX < box.left || event.clientX >= box.right || event.clientY < box.top || event.clientY >= box.bottom) close();
   });
-  metadata.textContent = [film.director || 'Director pending', film.year, film.country].filter(Boolean).join(' · ');
+  updateMasthead();
   dialog.showModal();
   render();
   return close;

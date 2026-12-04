@@ -21,15 +21,32 @@ function blankCopy() {
   return { title: '', synopsis: '', description: '' };
 }
 
-export function newFilm(title, owner, edition) {
+export function newFilm(title, owner, edition, director = '', state) {
   const id = uid();
-  return {
+  const film = {
     id: 'card-' + id, workId: 'film-' + id, edition: Number(edition), title: String(title).trim(),
-    director: '', country: '', year: '', duration: '', source: 'en', owner: owner || EDITORS[0].id,
-    stage: 'Suggested', cover: 0, copy: { en: { ...blankCopy(), title: String(title).trim() }, nl: blankCopy() },
+    director: String(director).trim(), country: '', year: '', duration: '', source: 'en', owner: owner || EDITORS[0].id,
+    stage: 'Suggested', cover: null, copy: { en: blankCopy(), nl: blankCopy() },
     contacts: [], creditIds: [], reviews: {}, stills: [], acquired: false, screenings: [], bios: { en: '', nl: '' },
     screener: '', allowedMissing: [], originalTitleSame: false,
   };
+  if (film.director && state) {
+    const people = state.filmmakers ??= [];
+    const key = film.director.toLocaleLowerCase();
+    let person = people.find(entry => entry.name.trim().toLocaleLowerCase() === key);
+    if (!person) {
+      person = { id: 'person-' + uid(), name: film.director, biosByEdition: {} };
+      people.push(person);
+    }
+    film.director = person.name;
+    film.creditIds = [person.id];
+  }
+  return film;
+}
+
+export function filmCover(film) {
+  const available = (film.stills || []).filter(still => Number.isInteger(still?.cover) && still.cover >= 0 && still.cover < 8);
+  return (available.find(still => still.preferred) || available[0])?.cover ?? null;
 }
 
 export function filmmakerBio(person, edition) {
@@ -204,6 +221,7 @@ function makeFixture(row, index, edition = 2027) {
     bios: { en: director + ' makes films from local archives and field recordings.', nl: director + ' maakt films met lokale archieven en veldopnamen.' },
   });
   if (index === 8 || index === 14) film.contacts.push(contact('Elin Vos', 'Distributor', 'elin.vos'));
+  film.copy.en.title = title;
   film.copy.en.synopsis = synopsis;
   for (const [lang, entry] of Object.entries(writtenTexts[slug] || {})) {
     film.copy[lang] = { title: entry[0], synopsis: entry[1], description: entry[2] };
@@ -220,22 +238,51 @@ function makeFixture(row, index, edition = 2027) {
   return film;
 }
 
+// Earlier editors have only an intake record. These handoffs describe the materials
+// the team has actually received by the time it reviews each sample film.
+const earlyHandoffs = {
+  'work-windows-after-dark': { fields: ['screener', 'contacts'] },
+  'work-the-second-chimney': { fields: ['screener', 'duration', 'country'], note: 'The silent factory entrance would make a strong opening to a block.' },
+  'work-quarry-choir': { fields: ['screener', 'duration', 'stills'], note: 'Listen again to the change of pitch as the camera descends.' },
+  'work-rooms-for-listening': { fields: ['screener', 'duration', 'country', 'year', 'contacts', 'stills'], note: 'Play beside a quieter sound piece. The final apartment recording needs room.' },
+  'work-tracks-without-trains': { fields: ['screener', 'duration', 'country', 'contacts'], note: 'Could pair with the station film. Ask the director about a screening copy.' },
+};
+
+function intakeFixture(complete) {
+  const handoff = earlyHandoffs[complete.workId];
+  if (complete.stage !== 'Suggested' && !handoff) return complete;
+  const card = newFilm(complete.title, complete.owner, complete.edition, complete.director);
+  Object.assign(card, { id: complete.id, workId: complete.workId, stage: complete.stage });
+  if (handoff) {
+    for (const field of handoff.fields) card[field] = structuredClone(complete[field]);
+    if (handoff.note) {
+      const [id, review] = Object.entries(complete.reviews)[0];
+      card.reviews[id] = { ...review, note: handoff.note };
+    }
+    card.cover = filmCover(card);
+  }
+  return card;
+}
+
 function historicalEntry(film, edition, stage) {
   const item = structuredClone(film);
   Object.assign(item, {
-    id: 'card-' + edition + '-' + item.workId.slice(5), edition, stage, reviews: {}, acquired: false,
-    screenings: ['after-hours-' + edition], stills: [], year: Math.min(item.year, edition),
+    id: 'card-' + edition + '-' + item.workId.slice(5), edition, stage, reviews: {}, acquired: null,
+    screenings: ['after-hours-' + edition], screener: '', cover: null, stills: [], year: Math.min(item.year, edition),
   });
   return item;
 }
 
+const demoRevision = 2;
+
 export function createState() {
-  const current = films.map((row, index) => makeFixture(row, index));
+  const complete = films.map((row, index) => makeFixture(row, index));
+  const current = complete.map(intakeFixture);
   const archive = [
-    historicalEntry(current[8], 2025, 'Selected'),
+    historicalEntry(complete[8], 2025, 'Selected'),
     historicalEntry(makeFixture(['Inventory of Rain', 'Lio Vosset', 'Belgium', 20, 6, 'Selected',
       'A stack of field notebooks describes the same rainy street over twenty years.'], 5), 2025, 'Selected'),
-    historicalEntry(current[0], 2026, 'Selected'), historicalEntry(current[12], 2026, 'Selected'),
+    historicalEntry(complete[0], 2026, 'Selected'), historicalEntry(complete[12], 2026, 'Selected'),
   ];
   const cards = [...current, ...archive];
   const people = new Map();
@@ -245,10 +292,12 @@ export function createState() {
       const id = 'person-' + slugify(name);
       if (!people.has(id)) people.set(id, { id, name, biosByEdition: {} });
       const person = people.get(id);
-      person.biosByEdition[film.edition] ??= {
-        en: name + ' makes films from local archives and field recordings.',
-        nl: name + ' maakt films met lokale archieven en veldopnamen.',
-      };
+      if (film.bios.en || film.bios.nl) {
+        person.biosByEdition[film.edition] ??= {
+          en: name + ' makes films from local archives and field recordings.',
+          nl: name + ' maakt films met lokale archieven en veldopnamen.',
+        };
+      }
       return id;
     });
     if (names.length > 1) {
@@ -258,7 +307,7 @@ export function createState() {
     }
   }
   return {
-    edition: 2027, editor: EDITORS[0].id, films: cards, filmmakers: [...people.values()], presets: [],
+    demoRevision, edition: 2027, editor: EDITORS[0].id, films: cards, filmmakers: [...people.values()], presets: [],
     blocks: [
       block('after-hours-2027', 2027, 'After Hours', 'Studio Lantern', '18', '20:15'),
       block('river-notes-2027', 2027, 'River Notes', 'Screen Two', '19', '14:00'),
@@ -266,4 +315,69 @@ export function createState() {
       block('after-hours-2025', 2025, 'Slow Motion', 'Screen Two', '19', '19:30'),
     ],
   };
+}
+
+// Revision 1 seeded the complete press-kit material on every review card.
+// Compare against those exact fixture values before replacing anything in local saves.
+export function upgradeDemoState(state) {
+  if ((state.demoRevision || 0) >= demoRevision) return state;
+  const revised = createState();
+  const previous = films.map((row, index) => makeFixture(row, index));
+  const oldById = new Map(previous.map(film => [film.id, film]));
+  const newById = new Map(revised.films.map(film => [film.id, film]));
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  for (const card of state.films) {
+    if (Number(card.edition) !== revised.edition) continue;
+    const old = oldById.get(card.id);
+    if (!old) {
+      if (!card.stills?.length && card.workId?.startsWith('film-') && card.cover === 0) card.cover = null;
+      continue;
+    }
+    if (card.workId !== old.workId || card.stage !== old.stage) continue;
+    if (old.stage !== 'Suggested' && !earlyHandoffs[old.workId]) continue;
+    const next = newById.get(card.id);
+    for (const field of ['country', 'year', 'duration', 'screener', 'contacts']) {
+      if (!same(old[field], next[field]) && same(card[field], old[field])) card[field] = next[field];
+    }
+    if (same(card.stills, old.stills)) {
+      card.stills = next.stills;
+      if (card.cover === old.cover) card.cover = next.cover;
+    }
+    for (const language of ['en', 'nl']) {
+      const saved = card.copy?.[language];
+      if (saved) {
+        for (const field of ['title', 'synopsis', 'description']) {
+          if (saved[field] === old.copy[language][field]) saved[field] = next.copy[language][field];
+        }
+      }
+      if (card.bios && card.bios[language] === old.bios[language]) card.bios[language] = next.bios[language];
+    }
+    for (const [editor, review] of Object.entries(old.reviews)) {
+      if (!same(card.reviews?.[editor], review)) continue;
+      if (next.reviews[editor]) card.reviews[editor] = next.reviews[editor];
+      else delete card.reviews[editor];
+    }
+  }
+  // Within an edition, biographies belong to people and may be shared by several films.
+  for (const person of state.filmmakers || []) {
+    const updated = revised.filmmakers.find(entry => entry.id === person.id);
+    if (!updated || updated.biosByEdition[revised.edition]) continue;
+    const biography = person.biosByEdition?.[revised.edition];
+    if (!biography) continue;
+    const usedElsewhere = state.films.some(card => {
+      if (Number(card.edition) !== revised.edition || !card.creditIds?.includes(person.id)) return false;
+      const original = oldById.get(card.id);
+      return !original || card.workId !== original.workId || card.stage !== original.stage;
+    });
+    if (usedElsewhere) continue;
+    const original = {
+      en: updated.name + ' makes films from local archives and field recordings.',
+      nl: updated.name + ' maakt films met lokale archieven en veldopnamen.',
+    };
+    for (const language of ['en', 'nl']) {
+      if (biography[language] === original[language]) biography[language] = '';
+    }
+  }
+  state.demoRevision = demoRevision;
+  return state;
 }
