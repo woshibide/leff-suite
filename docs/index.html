@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#afbacb">
+  <meta name="description" content="A fictional editorial workspace for the Leiden Essay Film Festival.">
+  <title>Film board · LEFF Suite</title>
+  <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
+  <link rel="stylesheet" href="./board.css">
+  <link rel="stylesheet" href="./writing.css">
+  <script type="module" src="./entry.js"></script>
+</head>
+<body>
+  <svg class="icon-defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-board" viewBox="0 0 20 20"><rect x="2.5" y="3" width="15" height="14" rx="1.4"/><path d="M7.5 3.5v13M12.5 3.5v13M5 6v4m5-4v3m5-3v5"/></symbol>
+    <symbol id="i-assigned" viewBox="0 0 20 20"><circle cx="8" cy="6.6" r="3"/><path d="M2.7 16c.3-3.2 2.2-5 5.3-5 1.3 0 2.4.3 3.3 1M12.2 14.4l1.8 1.8 3.5-4.2"/></symbol>
+    <symbol id="i-export" viewBox="0 0 20 20"><path d="M10 2.5v9m-3.3-3.2L10 11.7l3.3-3.4M3 12.7v3.7h14v-3.7"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 20 20"><path d="M4 8a6.5 6.5 0 1 1-.3 4.1M3.7 3.8v4.5h4.5"/></symbol>
+    <symbol id="i-search" viewBox="0 0 20 20"><circle cx="8.2" cy="8.2" r="5.2"/><path d="m12.2 12.2 4.5 4.5"/></symbol>
+    <symbol id="i-cowrite" viewBox="0 0 20 20"><path d="m3 2.6 3.4 10.5 2.1-4.3 4.5-.8L3 2.6Z"/><path d="m10.5 10.8 2.1 6.6 1.4-2.8 3-.6-6.5-3.2Z"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 20 20"><path d="M10 3.5v13m-6.5-6.5h13"/></symbol>
+    <symbol id="i-list" viewBox="0 0 20 20"><path d="M6.7 5h10M6.7 10h10M6.7 15h10"/><circle cx="3.5" cy="5" r=".55"/><circle cx="3.5" cy="10" r=".55"/><circle cx="3.5" cy="15" r=".55"/></symbol>
+    <symbol id="i-left" viewBox="0 0 20 20"><path d="m12.5 4.5-5.5 5.5 5.5 5.5"/></symbol>
+    <symbol id="i-right" viewBox="0 0 20 20"><path d="m7.5 4.5 5.5 5.5-5.5 5.5"/></symbol>
+    <symbol id="i-down" viewBox="0 0 20 20"><path d="m5.5 8 4.5 4.5L14.5 8"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 20 20"><rect x="3" y="4.5" width="14" height="12" rx="1.4"/><path d="M6.5 2.7v3.5m7-3.5v3.5m-10 2.4h13"/></symbol>
+    <symbol id="i-profile" viewBox="0 0 20 20"><circle cx="10" cy="7.2" r="3"/><path d="M4.8 16.6c.3-3.2 2.1-5.1 5.2-5.1s4.9 1.9 5.2 5.1"/></symbol>
+  </svg>
+  <a class="skip-link" href="#workspace-board">Skip to film board</a>
+  <div class="desktop-notice">
+    <span class="wordmark" aria-hidden="true">leff.</span>
+    <p>This website is only available on desktop.</p>
+  </div>
+  <div class="workspace-shell">
+    <aside class="side" aria-label="Workspace navigation">
+      <div class="identity">
+        <a href="#workspace-board" class="wordmark" aria-label="LEFF workspace">leff<span>.</span></a>
+        <div class="identity-name">Leiden Essay<br>Film Festival</div>
+      </div>
+      <nav class="side-nav" aria-label="Programme">
+        <span class="side-label">Workspace</span>
+        <a class="side-link route-current" href="#workspace-board" title="Film board">
+          <svg class="ui-icon" aria-hidden="true"><use href="#i-board"/></svg><span>Film board</span>
+        </a>
+        <button id="mine" class="side-link" type="button" aria-label="My assignments" aria-pressed="false" title="My assignments">
+          <svg class="ui-icon" aria-hidden="true"><use href="#i-assigned"/></svg><span>My assignments</span>
+        </button>
+        <button id="export-top" class="side-link" type="button" aria-label="Export templates" title="Export templates">
+          <svg class="ui-icon" aria-hidden="true"><use href="#i-export"/></svg><span>Export templates</span>
+        </button>
+      </nav>
+      <div class="side-foot">
+        <div class="demo-state"><span aria-hidden="true"></span>Fictional demo</div>
+        <button id="reset" class="side-link reset-link" type="button" aria-label="Reset demo" title="Reset demo">
+          <svg class="ui-icon" aria-hidden="true"><use href="#i-reset"/></svg><span>Reset demo</span>
+        </button>
+      </div>
+    </aside>
+    <main class="main" id="workspace-board" tabindex="-1">
+      <header class="utility">
+        <div class="breadcrumb"><span>Workspace</span><span aria-hidden="true">/</span><b>Programme</b></div>
+        <div class="utility-controls">
+          <label class="top-select edition-select" title="Festival edition">
+            <svg class="ui-icon" aria-hidden="true"><use href="#i-calendar"/></svg>
+            <select id="edition" aria-label="Festival edition"></select>
+            <svg class="chevron" aria-hidden="true"><use href="#i-down"/></svg>
+          </label>
+          <label class="top-select profile-select" title="Demo editor">
+            <span class="profile-icon"><svg class="ui-icon" aria-hidden="true"><use href="#i-profile"/></svg></span>
+            <select id="profile" aria-label="Demo editor"></select>
+            <svg class="chevron" aria-hidden="true"><use href="#i-down"/></svg>
+          </label>
+        </div>
+      </header>
+      <section class="board-top" aria-labelledby="board-title">
+        <div class="board-heading">
+          <div>
+            <div class="edition-caption">Festival edition <span id="edition-caption">2027</span></div>
+            <h1 id="board-title">Film board<span class="film-count" id="film-count" aria-live="polite"></span></h1>
+          </div>
+          <div class="heading-actions">
+            <button type="button" id="cowrite" class="button-secondary"><svg class="ui-icon" aria-hidden="true"><use href="#i-cowrite"/></svg>Try co-writing</button>
+            <button type="button" id="new-film" class="button-primary"><svg class="ui-icon" aria-hidden="true"><use href="#i-plus"/></svg>New film</button>
+          </div>
+        </div>
+        <div class="toolbar">
+          <div class="view-switch" role="group" aria-label="Programme view">
+            <button id="board-view" class="view-option is-active" type="button" aria-pressed="true"><svg class="ui-icon" aria-hidden="true"><use href="#i-board"/></svg>Board</button>
+            <button id="list-view" class="view-option" type="button" aria-pressed="false"><svg class="ui-icon" aria-hidden="true"><use href="#i-list"/></svg>List</button>
+          </div>
+          <div class="toolbar-right">
+            <label class="search-wrap"><svg class="ui-icon" aria-hidden="true"><use href="#i-search"/></svg><input id="search" type="search" aria-label="Search films" placeholder="Search films" autocomplete="off"></label>
+            <div class="scroll-controls" role="group" aria-label="Scroll board">
+              <button type="button" id="previous-columns" title="Previous columns" aria-label="Previous columns"><svg class="ui-icon" aria-hidden="true"><use href="#i-left"/></svg></button>
+              <button type="button" id="next-columns" title="Next columns" aria-label="Next columns"><svg class="ui-icon" aria-hidden="true"><use href="#i-right"/></svg></button>
+            </div>
+          </div>
+        </div>
+      </section>
+      <div class="board-region">
+        <div id="board" class="board" aria-label="Film workflow board" tabindex="0"></div>
+        <div id="table-view" class="table-view" hidden></div>
+      </div>
+    </main>
+  </div>
+  <div id="notice" role="status" hidden></div>
+</body>
+</html>
